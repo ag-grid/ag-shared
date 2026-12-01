@@ -24,7 +24,7 @@ The weekly Codex security review has failed on Codex rate limits in all three re
 
 ### Migration Actions
 
-- [ ] In `.github/workflows/codex-security-review.yml`: `uses: ./external/ag-shared/github/actions/claude-security-review`, replace `codex-api-key: ${{ secrets.CODEX_API_KEY }}` with `anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}`, and drop the `ubuntu-24.04` pin comment's Codex reason (`ubuntu-latest` is fine). Rename the workflow to "Security Review" and the file to `security-review.yml`, and keep the shards file, schedule, `parallel-shards` and `product-name`.
+- [ ] In `.github/workflows/codex-security-review.yml`: `uses: ./external/ag-shared/github/actions/claude-security-review`, replace `codex-api-key: ${{ secrets.CODEX_API_KEY }}` with `anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}`, drop the Codex-only `ubuntu-24.04` pin (`ubuntu-latest`) and the `parallel-shards: 2` line (now the default), and rename the workflow to "Security Review". Keep the file name for now: a `workflow_dispatch` from a branch only works for a workflow file that already exists on the default branch, and the test dispatch needs that. Keep the shards file, schedule and `product-name`.
 - [ ] Dispatch it once with a single `shard` and check the Slack report in `#ci-product-vulnerabilities` before the next Sunday run.
 
 ## 2026-11-30 -- Harden the subrepo wrapper, Snyk Viewer severities and Snyk action pin
