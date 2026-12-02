@@ -1,6 +1,6 @@
 // Brings the findings repo's issues in line with this run's reviews.
 //
-//   1. New finding (at or above MIN_SEVERITY) with no issue for its fingerprint: open an issue.
+//   1. New finding (at or above TRACK_SEVERITY) with no issue for its fingerprint: open an issue.
 //   2. Finding whose issue is open: keep it open, and update its severity label if that changed.
 //   3. Finding whose issue was closed: reopen it as a regression.
 //   4. Finding whose issue is labelled "wont do", open or closed: ignore it, now and in every later run.
@@ -14,7 +14,7 @@
 //
 // Reads OUT_DIR/plan.json, status.jsonl, <review>.json and known-issues.json. Writes
 // OUT_DIR/changes.json for the Slack report. Prints only counts and error codes.
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import {
@@ -36,7 +36,13 @@ const {
     OUT_DIR,
     RUN_URL,
 } = process.env;
-const MIN_SEVERITY = process.env.MIN_SEVERITY || 'medium';
+// Not the Slack threshold: tracking must not depend on how one run was reported, or a run with a
+// higher threshold would become the base of the next changed-files review with findings untracked
+const TRACK_SEVERITY = process.env.TRACK_SEVERITY || 'medium';
+if (!SEVERITIES.includes(TRACK_SEVERITY)) {
+    console.log(`::error::Unknown track-severity [${TRACK_SEVERITY}] - expected one of ${SEVERITIES.join(', ')}`);
+    process.exit(1);
+}
 const repoName = GITHUB_REPOSITORY.split('/')[1];
 const canClose = Boolean(DEFAULT_BRANCH) && GITHUB_REF_NAME === DEFAULT_BRANCH;
 const shortSha = (GITHUB_SHA ?? '').slice(0, 10);
@@ -52,8 +58,11 @@ const asList = (value) =>
 // Outside code spans: @names would notify people, and images or raw HTML (an <img>, a comment
 // forging the tracking marker) would render, so a crafted URL could carry data out when someone
 // opens the issue. Code spans render literally, so they are left as written (e.g. `actions/foo@main`).
+// A backslash before a backtick makes it literal, so it would not open the code span it appears to:
+// such backticks are replaced first.
 const safe = (text) =>
     String(text ?? '')
+        .replace(/\\`/g, "'")
         .split(/(`[^`\n]*`)/)
         .map((part) =>
             part.startsWith('`') && part.endsWith('`') && part.length > 1
@@ -66,6 +75,13 @@ const safe = (text) =>
                       .replace(/`/g, "'")
         )
         .join('');
+// Claude may give an absolute path inside the checkout
+const repoRoots = [`${process.cwd()}/`, `${realpathSync(process.cwd())}/`];
+const toRepoPath = (file) => {
+    const path = String(file ?? '');
+    const root = repoRoots.find((r) => path.startsWith(r));
+    return normaliseFile(root ? path.slice(root.length) : path);
+};
 // A repository path: no Markdown, HTML or backticks, and no way out of the checkout
 const isSafePath = (file) => /^[A-Za-z0-9_@+.\/-]+$/.test(file) && !file.split('/').includes('..');
 
@@ -177,12 +193,15 @@ for (const name of completed) {
     const review = reviewsByName.get(name);
     const result = readJson(`${name}.json`, { findings: [] });
     for (const raw of result.findings ?? []) {
-        if (SEVERITIES.indexOf(raw.severity) > SEVERITIES.indexOf(MIN_SEVERITY)) {
+        if (SEVERITIES.indexOf(raw.severity) > SEVERITIES.indexOf(TRACK_SEVERITY)) {
             continue;
         }
-        const f = { ...raw, file: normaliseFile(raw.file), shard: review?.shard ?? name };
+        const f = { ...raw, file: toRepoPath(raw.file), shard: review?.shard ?? name };
+        // Fail the sync rather than lose it: a failed run is not used as a changed-files base, and the
+        // Slack report then posts every finding, this one included
         if (!isSafePath(f.file) || !existsSync(f.file)) {
             changes.invalid++;
+            errors++;
             continue;
         }
         f.fingerprint = fingerprintOf(repoName, f);
@@ -305,7 +324,7 @@ console.log(
     `Findings repo: ${changes.created.length} opened, ${changes.reopened.length} reopened, ${changes.closed.length} closed, ` +
         `${changes.stillOpen} still open, ${changes.suppressed} suppressed by "${WONT_DO_LABEL}"` +
         (changes.skippedClosing ? `, ${changes.skippedClosing} closes/reopens skipped off ${DEFAULT_BRANCH}` : '') +
-        (changes.invalid ? `, ${changes.invalid} findings dropped for a file path that is not a file in the repo` : '')
+        (changes.invalid ? `, ${changes.invalid} findings not tracked: their file path is not a file in the repo` : '')
 );
 if (errors > 0) {
     console.log(`::error::${errors} findings repo updates failed`);
