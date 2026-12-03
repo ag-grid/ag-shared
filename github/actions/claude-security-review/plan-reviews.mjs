@@ -35,7 +35,7 @@ for (const [name, value] of Object.entries({ CHUNK_MAX_FILES, CHUNK_MAX_LINES })
     }
 }
 
-const SOURCE_EXTENSIONS = /\.(ts|tsx|js|jsx|mjs|cjs|vue|astro|svelte|html|php|py|sh|ya?ml)$/;
+const SOURCE_EXTENSIONS = /\.(ts|tsx|js|jsx|mjs|cjs|mts|cts|vue|astro|svelte|html|php|py|sh|ya?ml)$/;
 const NOT_REVIEWED = [
     /\.d\.ts$/,
     /\.(spec|test)\.[^/]+$/,
