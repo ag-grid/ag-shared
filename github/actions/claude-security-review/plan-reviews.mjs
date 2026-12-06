@@ -35,7 +35,7 @@ for (const [name, value] of Object.entries({ CHUNK_MAX_FILES, CHUNK_MAX_LINES })
     }
 }
 
-const SOURCE_EXTENSIONS = /\.(ts|tsx|js|jsx|mjs|cjs|vue|astro|svelte|html|php|py|sh|ya?ml)$/;
+const SOURCE_EXTENSIONS = /\.(ts|tsx|js|jsx|mjs|cjs|mts|cts|vue|astro|svelte|html|php|py|sh|ya?ml)$/;
 const NOT_REVIEWED = [
     /\.d\.ts$/,
     /\.(spec|test)\.[^/]+$/,
@@ -75,9 +75,15 @@ for (const shard of shards) {
     }
 }
 
-// Added, modified and renamed files only: a deleted file has nothing left to review
+// Added and modified files only: a deleted file has nothing left to review. --no-renames, because rename
+// detection compares old file contents, which a blob:none checkout would have to fetch, and in a private
+// repo it has no credentials to do so. A renamed file shows up as added at its new path.
 const changed = BASE_SHA
-    ? new Set(git('diff', '--name-only', '-z', '--diff-filter=AMR', `${BASE_SHA}..HEAD`).split('\0').filter(Boolean))
+    ? new Set(
+          git('diff', '--name-only', '--no-renames', '-z', '--diff-filter=AM', `${BASE_SHA}..HEAD`)
+              .split('\0')
+              .filter(Boolean)
+      )
     : undefined;
 
 const lineCount = (file) => {
