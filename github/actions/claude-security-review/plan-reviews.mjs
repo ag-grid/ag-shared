@@ -40,17 +40,18 @@ for (const [name, value] of Object.entries({
 
 const SOURCE_EXTENSIONS = /\.(ts|tsx|js|jsx|mjs|cjs|mts|cts|vue|astro|svelte|html|php|py|sh|ya?ml)$/;
 const NOT_REVIEWED = [/\.d\.ts$/, /(^|\/)(__snapshots__|dist|build|node_modules)\//, /(^|\/)_examples\//, /\.min\.js$/];
-// Tests, test helpers and fixtures, wherever they are. A word in a directory name, split on - _ or .:
+// Tests, test helpers, fixtures and benchmarks, wherever they are. A word in a directory name, split on - _ or .:
 // tests/, testing/, map-test/, ag-charts-test/, test-utils/, test-harness/, type-tests/, e2e/, __mocks__/,
-// map-layering-fixtures/. In a file name: x.test.ts, x.spec.ts, x.test-d.ts, x.test-utils.ts, main-test.ts,
-// test-utils.ts, test.ts, fixtures.ts, rowDataFixture.ts, and vitest, jest, karma and playwright config.
+// map-layering-fixtures/, benchmarks/, ag-studio-ui-benchmarks/. In a file name: x.test.ts, x.spec.ts, x.test-d.ts, x.test-utils.ts, main-test.ts,
+// test-utils.ts, test.ts, fixtures.ts, rowDataFixture.ts, bench.mjs, benchmarkHarness.ts, and vitest, jest, karma and playwright config.
 // Not .github: CI workflows and actions are reviewed whatever they are called (doc-tests.yml).
 // camelCase words are left alone, so product code such as iTestIdService.ts is still reviewed.
-const TEST_WORD = '(tests?|testing|spec|fixtures?|mocks?|e2e|test-utils|test-harness|type-tests)';
+const TEST_WORD = '(tests?|testing|spec|fixtures?|mocks?|e2e|benche?s?|benchmarks?|test-utils|test-harness|type-tests)';
 const TESTS_AND_FIXTURES = [
     new RegExp(`(^|\\/)(__tests__|__mocks__|([^/]*[-_.])?${TEST_WORD}([-_.][^/]*)?)\\/`, 'i'),
     new RegExp(`(^|\\/)([^/]*[-_.])?${TEST_WORD}([-_.][^/]*)?\\.[^./]+$`, 'i'),
     /Fixtures?\.[^/]+$/,
+    /(^|\/)benchmarks?[A-Z][^/]*$/,
     /(^|\/)(vitest|jest|karma|playwright)\.[^/]+$/,
 ];
 // JSON that runs commands or configures CI: package scripts, Nx targets and anything under .github
