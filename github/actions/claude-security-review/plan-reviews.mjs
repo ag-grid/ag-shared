@@ -3,7 +3,7 @@
 //   node plan-reviews.mjs > reviews.json
 //
 // 1. Lists each shard's source files with `git ls-files`, keeping reviewable source and dropping
-//    tests, type declarations, docs examples and build output (see isReviewable).
+//    tests, test helpers, fixtures, type declarations, docs examples and build output (see isReviewable).
 //    A shard's optional "exclude" paths (files or directories) are left out of that shard.
 // 2. Gives every file to one shard only: when two shards cover it (e.g. `src/browser` and
 //    `src/browser/ai`), the shard with the longer, more specific path wins.
@@ -29,24 +29,38 @@ const fail = (message) => {
 if (BASE_SHA && !/^[0-9a-f]{40}$/.test(BASE_SHA)) {
     fail(`BASE_SHA must be a full commit SHA, got [${BASE_SHA}]`);
 }
-for (const [name, value] of Object.entries({ CHUNK_MAX_FILES, CHUNK_MAX_LINES })) {
+for (const [name, value] of Object.entries({
+    CHUNK_MAX_FILES,
+    CHUNK_MAX_LINES,
+})) {
     if (!Number.isInteger(value) || value < 1) {
         fail(`${name} must be a positive integer, got [${value}]`);
     }
 }
 
 const SOURCE_EXTENSIONS = /\.(ts|tsx|js|jsx|mjs|cjs|mts|cts|vue|astro|svelte|html|php|py|sh|ya?ml)$/;
-const NOT_REVIEWED = [
-    /\.d\.ts$/,
-    /\.(spec|test)\.[^/]+$/,
-    /(^|\/)(__tests__|tests?|e2e|fixtures|__snapshots__|dist|build|node_modules)\//,
-    /(^|\/)_examples\//,
-    /\.min\.js$/,
+const NOT_REVIEWED = [/\.d\.ts$/, /(^|\/)(__snapshots__|dist|build|node_modules)\//, /(^|\/)_examples\//, /\.min\.js$/];
+// Tests, test helpers and fixtures, wherever they are. A word in a directory name, split on - _ or .:
+// tests/, testing/, map-test/, ag-charts-test/, test-utils/, test-harness/, type-tests/, e2e/, __mocks__/,
+// map-layering-fixtures/. In a file name: x.test.ts, x.spec.ts, x.test-d.ts, x.test-utils.ts, main-test.ts,
+// test-utils.ts, test.ts, fixtures.ts, rowDataFixture.ts, and vitest, jest, karma and playwright config.
+// Not .github: CI workflows and actions are reviewed whatever they are called (doc-tests.yml).
+// camelCase words are left alone, so product code such as iTestIdService.ts is still reviewed.
+const TEST_WORD = '(tests?|testing|spec|fixtures?|mocks?|e2e|test-utils|test-harness|type-tests)';
+const TESTS_AND_FIXTURES = [
+    new RegExp(`(^|\\/)(__tests__|__mocks__|([^/]*[-_.])?${TEST_WORD}([-_.][^/]*)?)\\/`, 'i'),
+    new RegExp(`(^|\\/)([^/]*[-_.])?${TEST_WORD}([-_.][^/]*)?\\.[^./]+$`, 'i'),
+    /Fixtures?\.[^/]+$/,
+    /(^|\/)(vitest|jest|karma|playwright)\.[^/]+$/,
 ];
 // JSON that runs commands or configures CI: package scripts, Nx targets and anything under .github
 const EXECUTABLE_JSON = /(^|\/)(package|project|nx)\.json$|^\.github\/.*\.json$/;
+const isTestOrFixture = (file) =>
+    !file.startsWith('.github/') && TESTS_AND_FIXTURES.some((pattern) => pattern.test(file));
 const isReviewable = (file) =>
-    (SOURCE_EXTENSIONS.test(file) || EXECUTABLE_JSON.test(file)) && !NOT_REVIEWED.some((pattern) => pattern.test(file));
+    (SOURCE_EXTENSIONS.test(file) || EXECUTABLE_JSON.test(file)) &&
+    !NOT_REVIEWED.some((pattern) => pattern.test(file)) &&
+    !isTestOrFixture(file);
 
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
 const normalise = (path) => path.replace(/^\.\//, '').replace(/\/+$/, '');
@@ -131,4 +145,11 @@ for (const shard of shards) {
     flush();
 }
 
-process.stdout.write(JSON.stringify({ mode: BASE_SHA ? 'changed' : 'full', baseSha: BASE_SHA, totalFiles, reviews }));
+process.stdout.write(
+    JSON.stringify({
+        mode: BASE_SHA ? 'changed' : 'full',
+        baseSha: BASE_SHA,
+        totalFiles,
+        reviews,
+    })
+);

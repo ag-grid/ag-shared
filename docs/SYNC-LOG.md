@@ -115,6 +115,8 @@ ag-grid and ag-studio each kept their own copy of the JIRA-on-merge script, and 
     - Reviews judging open issues now get each issue's description, not only its title.
     - Changed-files reviews no longer need old file contents, which a `blob:none` checkout without credentials can't fetch from a private repo: the diff runs with `--no-renames`, and the shards file and planner are compared by object ID.
     - `.mts` and `.cts` files are reviewed, like `.mjs` and `.cjs`.
+    - Tests, test helpers and fixtures are never reviewed, wherever they are: a test word in a directory name (`testing/`, `map-test/`, `ag-charts-test/`, `test-utils/`, `test-harness/`, `type-tests/`, `__mocks__/`, `map-layering-fixtures/`) or file name (`x.test-d.ts`, `x.test-utils.ts`, `main-test.ts`, `fixtures.ts`, `rowDataFixture.ts`), and vitest, jest, karma and playwright config. Files under `.github` are always reviewed.
+    - A review that read only some of its files names the files it did not read in full, in the job log.
 
 ### Migration Actions
 
