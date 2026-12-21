@@ -39,7 +39,14 @@ for (const [name, value] of Object.entries({
 }
 
 const SOURCE_EXTENSIONS = /\.(ts|tsx|js|jsx|mjs|cjs|mts|cts|vue|astro|svelte|html|php|py|sh|ya?ml)$/;
-const NOT_REVIEWED = [/\.d\.ts$/, /(^|\/)(__snapshots__|dist|build|node_modules)\//, /(^|\/)_examples\//, /\.min\.js$/];
+// Docs examples: _examples, and the helpers and data under a docs content _shared folder that are symlinked into them
+const NOT_REVIEWED = [
+    /\.d\.ts$/,
+    /(^|\/)(__snapshots__|dist|build|node_modules)\//,
+    /(^|\/)_examples\//,
+    /(^|\/)content\/_shared\//,
+    /\.min\.js$/,
+];
 // Tests, test helpers, fixtures and benchmarks, wherever they are. A word in a directory name, split on - _ or .:
 // tests/, testing/, map-test/, ag-charts-test/, test-utils/, test-harness/, type-tests/, e2e/, __mocks__/,
 // map-layering-fixtures/, benchmarks/, ag-studio-ui-benchmarks/. In a file name: x.test.ts, x.spec.ts, x.test-d.ts, x.test-utils.ts, main-test.ts,
